@@ -309,8 +309,16 @@ clone. Nothing in either
 repository depends on it: both the compose file here and the portal's combined
 stack build from source, so a fresh clone needs no registry and no account.
 
-Two things worth knowing about it:
+Three things worth knowing about it:
 
+- **It is built for `linux/amd64` only**, because that is what the GitHub
+  runner is. On Apple Silicon the pull above fails outright — `no matching
+  manifest for linux/arm64/v8` — rather than falling back, so add
+  `--platform linux/amd64` and it runs under emulation. Publishing a
+  multi-architecture image is one line in the workflow; it is not done here
+  because the arm64 half would be built under QEMU on every push to `main`,
+  and nothing in either repository pulls this image in the first place — both
+  compose paths build from source.
 - **A new package is private, even on a public repository.** Until its
   visibility is changed — in this repository's **Packages** panel, under the
   package's own settings — anyone pulling it gets `denied`. The repository being
