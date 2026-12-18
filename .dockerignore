@@ -5,7 +5,13 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .git/
+
+# Every .env variant, not just the one: a stray .env.local would otherwise be
+# baked into the published image. .env.example is harmless and stays.
 .env
+.env.*
+!.env.example
+
 docs/
 .github/
 

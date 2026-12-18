@@ -13,8 +13,12 @@ build/
 .coverage
 htmlcov/
 
-# Secrets — never commit real credentials, only .env.example
+# Secrets — never commit real credentials, only .env.example.
+# The wildcard is the point: without it .env.local and .env.production are
+# committed, and those are exactly the files that hold a real key.
 .env
+.env.*
+!.env.example
 
 # Editors / OS
 .vscode/
