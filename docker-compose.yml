@@ -1,0 +1,98 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag
+    volumes:
+      - rag_db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      target: app
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Optional local model runtime — only starts with `--profile local-models`.
+  # Set LLM_PROVIDER=litellm / EMBEDDING_PROVIDER=litellm and point
+  # LLM_MODEL / EMBEDDING_MODEL at "ollama/<model>" with *_API_BASE set to
+  # http://ollama:11434 in your .env to use it instead of a cloud provider.
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    profiles: ["local-models"]
+    volumes:
+      - rag_ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+
+  # A throwaway database for the integration tests. They must never run
+  # against the database the service owns: a check would write into real data,
+  # and the running schema is built for whatever EMBEDDING_DIMENSIONS that
+  # installation uses, which is not necessarily the default the tests assume.
+  # On tmpfs and migrated on every run, so nothing survives and nothing drifts.
+  db_test:
+    image: pgvector/pgvector:pg16
+    profiles: ["tools"]
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  # The suite, ruff, mypy and the contract check, with no Python on the host:
+  #   docker compose run --rm --build tools                      full check
+  #   docker compose run --rm --build tools pytest -q tests/unit
+  #
+  # Keep --build: this image carries a copy of the source, so without it
+  # Compose reuses the last image it built and checks outdated code while
+  # still reporting success. The unit tests need nothing at all; the
+  # integration tests use db_test, never the running service's database.
+  tools:
+    build:
+      context: .
+      target: dev
+    profiles: ["tools"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://rag:rag@db_test:5432/rag
+    depends_on:
+      db_test:
+        condition: service_healthy
+    command: >
+      sh -c "ruff check src tests scripts migrations
+      && ruff format --check src tests scripts migrations
+      && mypy src tests scripts
+      && python scripts/export_openapi.py --check
+      && alembic upgrade head
+      && pytest -q"
+
+volumes:
+  rag_db_data:
+  rag_ollama_data:

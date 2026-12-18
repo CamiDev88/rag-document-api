@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.git/
+.env
+docs/
+.github/
+
+# tests/ is deliberately NOT ignored: the dev stage runs the suite, and the
+# application stage simply does not copy it, which is what keeps the runtime
+# image lean. Excluding it from the context instead would make the toolbox
+# impossible to build.

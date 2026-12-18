@@ -1,0 +1,96 @@
+[project]
+name = "rag-document-api"
+version = "0.1.0"
+description = "Citation-backed RAG API over uploaded PDF documents: hexagonal architecture, REST + MCP, model-agnostic via LiteLLM."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ email = "ciglesias.dev@gmail.com" }]
+
+# Pinned exactly, on purpose. Two checks in this repository compare generated
+# output against a file committed next to the code — `openapi.json` against the
+# schema FastAPI serves, and `ruff format --check` against the formatter's own
+# idea of the source. Both of those outputs belong to a library version, not to
+# this code, so with open ranges the same commit passes today and fails in a
+# month, on a clone nobody has touched. That is exactly what happened: FastAPI
+# 0.168 began emitting `"format": "binary"` for an upload field, and the
+# contract check failed on a fresh clone while passing on a machine whose image
+# layer still held 0.165.
+#
+# Raising a pin is therefore a deliberate step: bump it, run `make check`, and
+# regenerate whatever it reports as drifted.
+dependencies = [
+  "fastapi==0.168.3",
+  "uvicorn[standard]==0.58.0",
+  "pydantic==2.14.4",
+  "pydantic-settings==2.16.4",
+  "sqlalchemy[asyncio]==2.1.10",
+  "asyncpg==0.32.0",
+  "pgvector==0.5.1",
+  "alembic==1.20.1",
+  "litellm==1.114.1",
+  "pypdf==4.3.1",
+  "python-multipart==0.0.37",
+  "mcp==1.30.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==8.4.2",
+  "pytest-asyncio==0.26.0",
+  "httpx==0.29.0",
+  "ruff==0.17.8",
+  "mypy==1.20.2",
+]
+
+[project.scripts]
+rag-document-api-mcp = "rag_api.adapters.inbound.mcp.server:main"
+
+[project.urls]
+Homepage = "https://github.com/CamiDev88/rag-document-api"
+Repository = "https://github.com/CamiDev88/rag-document-api"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rag_api"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's DI system works precisely by calling Depends()/File()/Query()/...
+# as argument defaults — the idiomatic exception to B008.
+extend-immutable-calls = [
+  "fastapi.Depends",
+  "fastapi.Query",
+  "fastapi.Path",
+  "fastapi.Body",
+  "fastapi.Header",
+  "fastapi.File",
+  "fastapi.Cookie",
+  "fastapi.Form",
+]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+explicit_package_bases = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
