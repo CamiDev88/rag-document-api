@@ -19,6 +19,15 @@ authors = [{ email = "ciglesias.dev@gmail.com" }]
 #
 # Raising a pin is therefore a deliberate step: bump it, run `make check`, and
 # regenerate whatever it reports as drifted.
+#
+# The other half of that bargain is that a pin never raises itself. A
+# dependency can sit for months on a version with known vulnerabilities while
+# every check here stays green, because none of these checks knows anything
+# about advisories. Re-auditing these versions is therefore maintenance work
+# the suite will never prompt you to do. pypdf is the cautionary case: pinned
+# at 4.3.1 it had accumulated a long list of advisories for malformed PDFs
+# that hang the parser or exhaust memory — which matters for a service whose
+# whole job is parsing PDFs that arrived from outside.
 dependencies = [
   "fastapi==0.168.3",
   "uvicorn[standard]==0.58.0",
@@ -29,15 +38,15 @@ dependencies = [
   "pgvector==0.5.1",
   "alembic==1.20.1",
   "litellm==1.114.1",
-  "pypdf==4.3.1",
+  "pypdf==7.4.2",
   "python-multipart==0.0.37",
   "mcp==1.30.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-  "pytest==8.4.2",
-  "pytest-asyncio==0.26.0",
+  "pytest==9.2.0",
+  "pytest-asyncio==1.5.0",
   "httpx==0.29.0",
   "ruff==0.17.8",
   "mypy==1.20.2",
@@ -59,6 +68,12 @@ packages = ["src/rag_api"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+# Every fixture in this suite is synchronous, so this changes nothing about how
+# the tests run today. It is stated because pytest-asyncio warns on every run
+# until it is, and a clean run is worth more than a saved line — and because it
+# is the value pytest-asyncio is going to default to anyway, so the first async
+# fixture anyone adds will behave the same before and after that lands.
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 
 [tool.ruff]

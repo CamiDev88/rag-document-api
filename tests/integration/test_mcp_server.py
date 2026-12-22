@@ -36,6 +36,25 @@ async def test_lists_the_three_expected_tools(services: Services) -> None:
     assert {tool.name for tool in tools} == {"list_documents", "search_documents", "ask_question"}
 
 
+async def test_every_tool_declares_itself_read_only(services: Services) -> None:
+    # The hints travel to the client inside the tool listing, not just in the
+    # decorator, so this asserts what a client would actually receive. An
+    # assistant reads them to decide whether a call needs confirmation and
+    # whether a timed-out call is safe to retry; a tool that writes must not
+    # be in here, so a future write tool failing this test is the point.
+    server = create_mcp_server(services)
+
+    tools = await server.list_tools()
+
+    assert len(tools) == 3
+    for tool in tools:
+        assert tool.annotations is not None, f"{tool.name} publishes no annotations"
+        assert tool.annotations.readOnlyHint is True, tool.name
+        assert tool.annotations.destructiveHint is False, tool.name
+        assert tool.annotations.idempotentHint is True, tool.name
+        assert tool.annotations.openWorldHint is False, tool.name
+
+
 async def test_list_documents_tool_is_scoped_per_workspace(services: Services) -> None:
     server = create_mcp_server(services)
     await services.document_repository.save(

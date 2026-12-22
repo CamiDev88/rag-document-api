@@ -198,7 +198,9 @@ EMBEDDING_DIMENSIONS=768        # nomic-embed-text's dimension, not 1536
 
 ## MCP server
 
-The same use cases are also available as MCP tools — `list_documents`, `search_documents`, `ask_question` — for any MCP-compatible client (e.g. Claude Desktop). It talks to Postgres directly, so run it from an environment with `DATABASE_URL` set (`docker compose up -d db` is enough) and the package installed:
+The same use cases are also available as MCP tools — `list_documents`, `search_documents`, `ask_question` — for any MCP-compatible client (e.g. Claude Desktop). All three are annotated as read-only, non-destructive and idempotent, with a closed world: an assistant can call them without asking its user to confirm, and can safely retry one that timed out. Writing — uploading and deleting documents — is deliberately REST-only.
+
+The server talks to Postgres directly, so run it from an environment with `DATABASE_URL` set (`docker compose up -d db` is enough) and the package installed:
 
 ```bash
 pip install -e .

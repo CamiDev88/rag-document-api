@@ -6,6 +6,7 @@ this module is the only MCP-specific code in the whole project.
 from __future__ import annotations
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 from rag_api.composition import Services, build_services
 from rag_api.config import get_settings
@@ -20,6 +21,28 @@ INSTRUCTIONS = (
     "follow-up question to be understood."
 )
 
+# Behavioural hints the MCP spec defines, so a client knows what a call costs
+# before making it: an assistant can run these without asking for confirmation,
+# and can retry one that timed out without wondering what it did the first time.
+#
+# All three tools qualify. Not one of them writes: uploading and deleting are
+# REST-only, and answering a question stores nothing, which is also why the
+# server has to be handed the conversation so far on every call.
+#
+# The spec marks `destructiveHint` and `idempotentHint` as meaningful only when
+# `readOnlyHint` is false. They are still declared, because a client is free to
+# read them without checking `readOnlyHint` first, and the defaults it would
+# otherwise assume are the pessimistic ones — destructive, non-idempotent.
+# `openWorldHint` is false because a tool's reach stops at the workspace it was
+# given: answers are grounded in documents already uploaded there, never in
+# anything fetched from the open internet.
+READ_ONLY_TOOL = ToolAnnotations(
+    readOnlyHint=True,
+    destructiveHint=False,
+    idempotentHint=True,
+    openWorldHint=False,
+)
+
 
 def create_mcp_server(services: Services) -> FastMCP:
     """Builds the MCP server with `services` already wired in — the MCP
@@ -29,7 +52,7 @@ def create_mcp_server(services: Services) -> FastMCP:
     """
     server = FastMCP(name="rag-document-api", instructions=INSTRUCTIONS)
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY_TOOL)
     async def list_documents(workspace_id: str) -> list[dict[str, object]]:
         """List every document uploaded to a workspace, with its ingestion status."""
         documents = await services.list_documents_use_case().execute(workspace_id)
@@ -44,7 +67,7 @@ def create_mcp_server(services: Services) -> FastMCP:
             for document in documents
         ]
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY_TOOL)
     async def search_documents(
         workspace_id: str, query: str, top_k: int | None = None
     ) -> list[dict[str, object]]:
@@ -64,7 +87,7 @@ def create_mcp_server(services: Services) -> FastMCP:
             for hit in hits
         ]
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY_TOOL)
     async def ask_question(
         workspace_id: str,
         question: str,
